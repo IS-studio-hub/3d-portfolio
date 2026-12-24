@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#fbfdfd" />
+  <meta name="description" content="Novifaro, a Toronto studio for websites, marketing and AI systems. Explore the work by hovercraft." />
+  <title>Novifaro</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c2b4a'/%3E%3Cpath d='M6 24 16 6v18z' fill='%23fbfdfd'/%3E%3Cpath d='M18 9v15h8z' fill='%23d3246b'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <canvas id="view" aria-label="A tidal archipelago seen from above, with a hovercraft you can drive"></canvas>
+  <div id="labels"></div>
+
+  <main id="intro">
+    <h1></h1>
+    <p id="introText"></p>
+    <div class="row"><button id="go" class="primary" disabled>Loading the tide</button><button id="readText" class="plain">Read it as text</button></div>
+    <p id="keys"></p>
+  </main>
+
+  <nav id="tools" aria-label="Tools" hidden>
+    <button id="bMap">Map</button><button id="bTime">Dusk</button><button id="bSound">Sound on</button><button id="bText">Text</button>
+  </nav>
+  <div id="bottles" hidden></div>
+  <div id="race" hidden></div>
+  <button id="prompt" hidden></button>
+  <div id="toast" role="status"></div>
+  <div id="mapbar" hidden><p>Pick a place to go there.</p><button id="tidy">Put everything back</button><button id="mapClose" class="primary">Close map</button></div>
+  <div id="touch" hidden><div id="stick"><span></span></div><div class="pads"><button id="tHop">Hop</button><button id="tBoost">Boost</button></div></div>
+
+  <aside id="panel" role="dialog" aria-modal="false" aria-labelledby="panelTitle" inert></aside>
+  <section id="text" role="dialog" aria-label="Text version" hidden></section>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
