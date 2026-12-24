@@ -68,14 +68,3 @@ export const contact = {
   ],
 }
 
-// One note per floating bottle. There are eight bottles.
-export const bottles = [
-  'The numbers printed on the water are real depths. Deep water is faster than sand.',
-  'Hold boost before a ramp, not on it.',
-  'The lighthouse only turns its lamp on after dark. You can change the time of day, top right.',
-  'Hop over the breakwater instead of going around it.',
-  'The horn does nothing useful. It is still worth pressing H.',
-  'The balls on the sandbar float. So do the barrels.',
-  'Lost something? Open the map and put everything back.',
-  'Find all eight and the hovercraft gets a new coat of paint.',
-]

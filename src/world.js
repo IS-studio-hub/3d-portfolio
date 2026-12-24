@@ -2,7 +2,11 @@ import * as THREE from 'three'
 import * as opentype from 'opentype.js'
 import fontUrl from '@fontsource/familjen-grotesk/files/familjen-grotesk-latin-700-normal.woff?url'
 import { C, U, WORLD, solid, part, merge, mesh, box, cyl, ico, roundedSlab, seeded, clamp, glow, patch } from './shared.js'
-import { H, noise } from './terrain.js'
+import { H, noise, ISLANDS } from './terrain.js'
+import { createIslands, PLANTING, GRASS } from './islands.js'
+import { CHALLENGES } from './rewards.js'
+import { trees as treeKinds, leafy } from './flora.js'
+import { rock } from './buildings.js'
 import { site, projects } from './content.js'
 
 const rnd = seeded(20)
@@ -13,9 +17,11 @@ const v = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix
 export const places = [
   { id: 'home', name: 'Home bay', what: 'Start', at: [0, 15], dock: [0, 15, 0] },
   { id: 'regatta', name: 'The regatta', what: 'Projects', at: [0, -76], dock: [0, -40, 0] },
-  { id: 'lighthouse', name: 'The lighthouse', what: 'About', at: [-84, -4], dock: [-60, 10, 60] },
-  { id: 'sandbar', name: 'The sandbar', what: 'Play', at: [84, 8], dock: [50, 14, -80] },
-  { id: 'mast', name: 'The signal mast', what: 'Contact', at: [6, 88], dock: [-2, 66, 180] },
+  { id: 'lighthouse', name: 'Stone island', what: 'About', at: [-84, -4], dock: [-60, 10, 60] },
+  { id: 'sandbar', name: 'The fairground', what: 'Play', at: [84, 8], dock: [50, 14, -80] },
+  { id: 'mast', name: 'Fishing village', what: 'Contact', at: [6, 88], dock: [-2, 66, 180] },
+  ...[['forest', 'Pine forest', -66, -106, -60, -78, -10], ['blossom', 'Blossom garden', 0, -118, 2, -96, 0], ['snow', 'Snow peak', 71, -110, 60, -78, 20], ['farm', 'Windmill farm', -104, 60, -75, 56, -90], ['volcano', 'The volcano', 105, 76, 74, 62, 110],
+    ['treasure', 'Treasure island', -61, 92, -55, 69, 190], ['desert', 'Desert island', 116, -50, 104, -26, 160], ['mushroom', 'Mushroom island', -121, -64, -102, -56, -90]].map(([id, name, x, z, dx, dz, deg]) => ({ id, name, minor: true, at: [x, z], dock: [dx, dz, deg] })),
 ]
 export const boats = projects.slice(0, 6).map((p, i) => ({ p, x: -52 + i * 21, z: i % 2 ? -76 : -63 }))
 
@@ -25,18 +31,27 @@ export const zones = [
   { x: -71, z: 5, r: 5, zoom: 1.5, label: 'Read the logbook', open: ['about'] },
   { x: 0, z: 85, r: 5, zoom: 1.35, label: 'Get in touch', open: ['contact'] },
   { x: 60, z: 22, r: 5, label: 'Start a timed lap', open: ['race'] },
+  { x: 0, z: 60, r: 4.2, clear: 0, label: 'Buy a popsicle', open: ['pop'] }, // moves with the seller
+  { x: -61, z: -95, r: 4.8, clear: 0, label: 'Light the campfire', open: ['fire'] },
+  { x: 88.5, z: 74.5, r: 3.6, clear: 3, label: 'Wake the volcano', open: ['volcano'] },
+  { x: -57, z: 90, r: 3.6, clear: 3, label: 'Dig here', open: ['dig'] },
+  ...[[-62, 34], [66, -62], [51, 91]].map(([x, z], i) => ({ x, z, r: 4.6, clear: 0, label: 'Cast a line', open: ['fish', i] })),
+  { x: -22.6, z: 92.8, r: 3.2, clear: 2, label: 'Sell your fish', open: ['sell'] },
 ]
+export const zoneOf = kind => zones.find(z => z.open[0] === kind)
 
 export const gates = [[52, 38, 35], [30, 60, 60], [-18, 58, 95], [-48, 46, 145], [-54, 16, 175], [-52, -20, 190], [-14, -44, 265], [24, -46, 275], [56, -38, 330]]
   .map(([x, z, a]) => ({ x, z, a: a * Math.PI / 180 }))
 
+const occ = [] // [x, z, radius] of everything built, so nothing is planted through it
 const keepClear = (x, z, r = 0) => {
-  for (const o of zones) if (Math.hypot(x - o.x, z - o.z) < 8 + r) return true
+  if (occ.some(o => Math.hypot(x - o[0], z - o[1]) < o[2] + r)) return true
+  for (const o of zones) if (Math.hypot(x - o.x, z - o.z) < (o.clear ?? 8) + r) return true
   for (const g of gates) if (Math.hypot(x - g.x, z - g.z) < 9 + r) return true
   for (const b of boats) if (Math.abs(x - b.x) < 9 && Math.abs(z - b.z - 3) < 11) return true
   for (const p of places) if (Math.hypot(x - p.dock[0], z - p.dock[1]) < 8 + r) return true
-  if (Math.abs(x) < 27 && z > -14 && z < 26) return true
-  if (Math.hypot(x - 84, z - 6) < 27) return true
+  if (Math.abs(x) < 19 && z > -11 && z < 24) return true
+  if (x > 57 && x < 97 && z > -8 && z < 25) return true
   if (Math.hypot(x + 80, z + 9) < 11 || Math.hypot(x - 14, z - 81) < 11) return true
   return ramps.some(r2 => Math.hypot(x - r2[0], z - r2[1]) < 11 + r)
 }
@@ -51,7 +66,7 @@ function canvasTex(w, h, draw) {
 
 export function createWorld(ctx) {
   const { scene, world, RAPIER } = ctx
-  const dyn = [], updates = []
+  const dyn = [], updates = [], steps = [], herd = [], solids = []
   const fixed = (desc, x, y, z, yaw = 0) => world.createCollider(desc.setTranslation(x, y, z).setRotation(q.setFromAxisAngle(v.set(0, 1, 0), yaw)))
   const add = (o, x, y, z, yaw = 0) => { o.position.set(x, y, z); o.rotation.y = yaw; scene.add(o); return o }
 
@@ -61,7 +76,7 @@ export function createWorld(ctx) {
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation(q).setLinearDamping(damp).setAngularDamping(.5).setSleeping(sleep))
     const col = world.createCollider(desc.setMass(mass).setFriction(friction).setRestitution(bounce), body)
     m.position.set(x, y, z); m.quaternion.copy(q); scene.add(m)
-    const o = { m, body, col, mass, half, home: [x, y, z], hq: q.clone(), p0: m.position.clone(), p1: m.position.clone(), q0: q.clone(), q1: q.clone(), wet: 0 }
+    const o = { m, body, col, mass, half, r: half, home: [x, y, z], hq: q.clone(), p0: m.position.clone(), p1: m.position.clone(), q0: q.clone(), q1: q.clone(), wet: 0 }
     dyn.push(o); return o
   }
 
@@ -112,14 +127,14 @@ export function createWorld(ctx) {
 
   // Way markers painted on home island
   const arrow = rot => ({ draw: (g, W, HH) => { g.translate(W / 2, HH / 2); g.rotate(rot); g.lineWidth = 11; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 42); g.lineTo(0, -40); g.moveTo(-30, -10); g.lineTo(0, -42); g.lineTo(30, -10); g.stroke() } })
-  decal('', 9.5, 7, 3, arrow(0)); decal('Projects', 15.5, 7, 2.6)
-  decal('', -23, 12, 3, arrow(-Math.PI / 2)); decal('About', -18, 12, 2.6)
+  decal('', 5, 7, 3, arrow(0)); decal('Projects', 11, 7, 2.6)
+  decal('', -15.5, 15.5, 3, arrow(-Math.PI / 2)); decal('About', -10.5, 15.5, 2.6)
   decal('', 24, 14, 3, arrow(Math.PI / 2)); decal('Play', 19.6, 14, 2.6)
   decal('', -4.5, 24, 3, arrow(Math.PI)); decal('Contact', 1.2, 24, 2.6)
 
   // Names on the water, in italics as chart makers do for anything wet
   const wet = (t, x, z, h, rot = 0, spacing = 14) => decal(t, x, z, h, { font: C.serif, weight: 500, italic: true, alpha: .42, rot, spacing })
-  wet('The regatta', 0, -51, 6); wet('Lighthouse sound', -46, -4, 3.6, Math.PI / 2 - .2); wet('Barrel roads', 47, -9, 3.6, -.5); wet('Mast channel', -26, 72, 3.6, .25); wet('Deep water', -92, 34, 4.2, .15); wet('Far passage', 112, -18, 3.4, -Math.PI / 2 + .2)
+  wet('The regatta', 0, -51, 6); wet('Lighthouse sound', -46, -4, 3.6, Math.PI / 2 - .2); wet('Barrel roads', 47, -9, 3.6, -.5); wet('Mast channel', -22, 68, 3.6, .1); wet('Deep water', -92, 34, 4.2, .15); wet('Far passage', 112, -18, 3.4, -Math.PI / 2 + .2)
 
   // Soundings: the actual depth, printed where it was measured
   {
@@ -143,7 +158,7 @@ export function createWorld(ctx) {
     const a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, Math.max(H(a.getX(i) + z.x, a.getZ(i) + z.z), 0) + .1)
     const r = z.ring = new THREE.Mesh(g, ringMat.clone()); r.position.set(z.x, 0, z.z); r.renderOrder = 3; scene.add(r)
   }
-  updates.push((dt, t) => { for (const z of zones) { const k = z.active ? 1.06 + Math.sin(t * 6) * .02 : 1; z.ring.scale.x += (k - z.ring.scale.x) * .15; z.ring.scale.z = z.ring.scale.x; z.ring.material.opacity = z.active ? 1 : .6 } })
+  updates.push((dt, t) => { for (const z of zones) { if (!z.ring) continue; const k = z.active ? 1.06 + Math.sin(t * 6) * .02 : 1; z.ring.scale.x += (k - z.ring.scale.x) * .15; z.ring.scale.z = z.ring.scale.x; z.ring.material.opacity = z.active ? 1 : .6; z.ring.visible = !z.when || z.when() } })
 
   // ── The regatta ────────────────────────────────────────────
   const hullGeo = i => {
@@ -203,7 +218,7 @@ export function createWorld(ctx) {
     }
     updates.push((dt, t) => flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 3 + i * .9) * .35 - .2 }))
     const gl = glow('#ffd9a0', 6); add(gl, x, y + 17.2, z); const g2 = glow('#ffcf8a', 5); add(g2, x + 8.4, y + 2.9, z + 1.4)
-    decal('Contact', 0, 91.8, 2.6)
+    decal('Contact', 0, 78, 2.6)
   }
 
   // ── Ramps ──────────────────────────────────────────────────
@@ -228,14 +243,14 @@ export function createWorld(ctx) {
   // crate wall
   for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) crate(74 + i * 1.42 + (r % 2) * .3, H(78, 20) + .75 + r * 1.38, 20, 0)
   // odd ones around the islands
-  for (const [x, z] of [[-20, 6], [-21.6, 7], [20, 3], [-66, 14], [-64, 12.5], [14, 74], [-10, 82], [36, -24]]) crate(x, Math.max(H(x, z), 0) + .75, z, rnd() * 3)
+  for (const [x, z] of [[-9, 19], [-10.6, 19.6], [20, 3], [-66, 14], [-64, 12.5], [14, 74], [-10, 82], [36, -24]]) crate(x, Math.max(H(x, z), 0) + .75, z, rnd() * 3)
   for (const [x, z] of [[21, 4.6], [22, 2.4], [-12, 80], [-67, 16], [38, -27], [-35, -30], [-33, -31], [52, 66], [54, 65], [-40, 34]]) barrel(x, Math.max(H(x, z), 0) + .66, z, Math.floor(rnd() * 3))
   // beach balls
   const ballG = r => { const g = new THREE.SphereGeometry(r, 24, 16).toNonIndexed(), n = g.attributes.position.count, a = new Float32Array(n * 3), cs = [C.magenta, C.white, C.yellow, C.white, C.mint, C.white].map(c => new THREE.Color(c)), pp = g.attributes.position
     for (let i = 0; i < n; i += 3) { const x = (pp.getX(i) + pp.getX(i + 1) + pp.getX(i + 2)), z = pp.getZ(i) + pp.getZ(i + 1) + pp.getZ(i + 2), c = cs[Math.floor((Math.atan2(z, x) / Math.PI / 2 + .5) * 6) % 6]; for (let k = 0; k < 3; k++) a.set([c.r, c.g, c.b], (i + k) * 3) }
     g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g }
   const ballMat = new THREE.MeshLambertMaterial({ vertexColors: true })
-  for (const [x, z, r] of [[66, 8, 2], [88, 10, 1.3], [-14, 20, 1.2], [36, 14, 1.6]]) movable(mesh(ballG(r), ballMat), RAPIER.ColliderDesc.ball(r), x, Math.max(H(x, z), 0) + r + .05, z, { mass: .22 * r, half: r, bounce: .75, damp: .12, friction: .9 })
+  for (const [x, z, r] of [[66, 8, 2], [88, 10, 1.3], [-14, 20, 1.2], [36, 14, 1.6]]) movable(mesh(ballG(r), ballMat), RAPIER.ColliderDesc.ball(r), x, Math.max(H(x, z), 0) + r + .05, z, { mass: .22 * r, half: r, bounce: .75, damp: .12, friction: .9 }).ball = true
   // breakwater of small buoys
   const buoyG = merge([part(cyl(.5, .62, .5, 12), C.yellow, [0, 0, 0]), part(cyl(.1, .42, .9, 10), C.yellow, [0, .65, 0]), part(ico(.14, 1), C.white, [0, 1.15, 0]), part(cyl(.63, .63, .12, 12), C.ink, [0, -.05, 0])])
   for (let i = 0; i < 12; i++) { const x = 28 + i * 1.9, z = 24 - i * 1.5 + Math.sin(i) * .5; if (H(x, z) < -.4) movable(mesh(buoyG), RAPIER.ColliderDesc.cylinder(.45, .58), x, .1, z, { mass: .4, half: .5, damp: .6 }).upright = true }
@@ -253,41 +268,47 @@ export function createWorld(ctx) {
     o.rotation.x += ((dz / (d || 1)) * push + Math.sin(t + i + k) * .05 - o.rotation.x) * .12; o.rotation.z += (-(dx / (d || 1)) * push + Math.cos(t * .8 + i) * .05 - o.rotation.z) * .12
   })))
 
-  // ── Bottles ────────────────────────────────────────────────
-  const bottleG = merge([part(cyl(.34, .34, .9, 10), '#8fe0b5', [0, 0, 0]), part(cyl(.13, .32, .3, 10), '#8fe0b5', [0, .6, 0]), part(cyl(.13, .13, .4, 8), '#8fe0b5', [0, .9, 0]), part(cyl(.15, .15, .2, 8), C.wood, [0, 1.15, 0]), part(cyl(.36, .36, .45, 10), C.white, [0, -.05, 0])])
-  const bottles = [[24, 27], [-30, -27], [-110, 14], [118, -40], [-60, 74], [34, 96], [30, -92], [-104, -44]].map(([x, z], i) => {
-    const o = add(new THREE.Group(), x, 0, z), m = mesh(bottleG); m.rotation.z = .5; m.scale.setScalar(1.35); o.add(m); const gl = glow('#b8ffd8', 6); gl.position.y = .8; o.add(gl)
-    const y = Math.max(H(x, z), 0) + .5; updates.push((dt, t) => { o.position.y = y + Math.sin(t * 1.5 + i) * .15; o.rotation.y = t * .6 + i }); return { o, x, z, i }
-  })
-
   // ── Planting ───────────────────────────────────────────────
   function scatter(geo, mat, list, shadow = true) {
     if (!list.length) return
-    const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = shadow; im.receiveShadow = true
-    list.forEach(([x, y, z, yaw, sx, sy = sx], i) => im.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, yaw, 0)), s3.set(sx, sy, sx))))
-    im.frustumCulled = false; scene.add(im)
+    const im = new THREE.InstancedMesh(geo, mat, list.length), c = new THREE.Color(); im.castShadow = shadow; im.receiveShadow = true
+    list.forEach(([x, y, z, yaw, sx, sy = sx, col], i) => { im.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, yaw, 0)), s3.set(sx, sy ?? sx, sx))); if (col) im.setColorAt(i, c.set(col)) })
+    im.computeBoundingSphere(); im.boundingSphere.radius += 2; scene.add(im); return im
   }
-  const pick = (n, tries, test) => { const out = []; for (let i = 0; i < tries && out.length < n; i++) { const x = (rnd() - .5) * WORLD * .94, z = (rnd() - .5) * WORLD * .94, r = test(x, z, H(x, z), out); if (r) out.push(r) } return out }
-  const far = (out, x, z, d) => out.every(o => Math.hypot(o[0] - x, o[2] - z) > d)
-
-  const trees = pick(170, 9000, (x, z, h, out) => h > .95 && noise(x * .07, z * .07) > .36 && !keepClear(x, z) && far(out, x, z, 2.7) && [x, h - .1, z, rnd() * 6, .75 + rnd() * .6])
-  const treeG = merge([part(cyl(.16, .28, 3.4, 6), C.woodDark, [0, 1.7, 0], [0, 0, .06]), part(cyl(.07, .1, 1.5, 5), C.woodDark, [.5, 3, 0], [0, 0, -.8]), part(ico(1.75, 1), C.pine, [-.15, 3.9, 0], [0, .4, 0], [1, .42, 1]), part(ico(1.15, 1), C.pineLight, [.75, 4.5, .3], [0, 1, 0], [1, .42, 1]), part(ico(.9, 1), C.pineLight, [-.7, 4.75, -.3], [0, 2, 0], [1, .42, 1])])
-  scatter(treeG, patch(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { vertex: 'transformed.x += sin(uTime*1.1+instanceMatrix[3].x*.4)*.022*position.y;' }), trees)
-  for (const [x, y, z, , s] of trees) fixed(RAPIER.ColliderDesc.cylinder(1.6 * s, .32 * s), x, y + 1.6 * s, z)
-
-  const rocks = pick(120, 5000, (x, z, h, out) => h > -1.3 && h < 1.6 && noise(x * .05 + 9, z * .05) > .5 && !keepClear(x, z, 1) && far(out, x, z, 3.4) && [x, h - .1, z, rnd() * 6, .5 + rnd() * rnd() * 1.6, .4 + rnd() * .9])
-  const rockG = (() => { const g = ico(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .8 + .42 * noise(x * 2.1 + 5, z * 2.1 + y * 1.9); p.setXYZ(i, x * k, y * k, z * k) } g.computeVertexNormals(); return part(g, C.rock) })()
-  scatter(rockG, solid, rocks)
-  for (const [x, y, z, , sx, sy] of rocks) if (sx > .6) { const r = sx * .82; fixed(RAPIER.ColliderDesc.roundCylinder(Math.max(.1, sy * .55), r * .8, r * .2), x, y + sy * .2, z) }
-
-  const blade = (a, l, w, c) => { const s = new THREE.Shape(); s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(0, 1.25); return part(new THREE.ShapeGeometry(s), c, [Math.sin(a) * .12, 0, Math.cos(a) * .12], [l, a, 0]) }
-  const reedG = merge([blade(.3, .25, .09, '#8fae5b'), blade(2.2, .3, .08, '#a9c36a'), blade(4.1, .22, .09, '#7e9e55'), blade(5.4, .35, .07, '#c2cf78')])
-  const reeds = pick(2600, 40000, (x, z, h) => h > .3 && h < 2.4 && noise(x * .13 + 3, z * .13) > .52 && !zones.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .6) && !(Math.abs(x) < 26 && z > 3 && z < 27) && [x, h - .03, z, rnd() * 6, .7 + rnd() * .5, .6 + rnd() * .8])
-  scatter(reedG, patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { vertex: `
+  const grassMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { vertex: `
     vec3 root = instanceMatrix[3].xyz; float hh = position.y*position.y;
     vec2 dd = root.xz-uCraft.xz; float near = smoothstep(4.2,.6,length(dd));
     vec3 bend = vec3(sin(uTime*1.8+root.x*.35+root.z*.2)*.13,0.,cos(uTime*1.3+root.z*.4)*.06); bend.xz += normalize(dd+.001)*near*.95;
-    transformed += (transpose(mat3(instanceMatrix))*bend)*hh; transformed.y -= near*.35*hh;` }), reeds, false)
+    transformed += (transpose(mat3(instanceMatrix))*bend)*hh; transformed.y -= near*.35*hh;` })
+  const isles = createIslands({ scene, world, RAPIER, fixed, movable, add, decal, updates, steps, occ, keepClear, scatter, grassMat, herd, solids })
+
+  isles.popZone = zoneOf('pop')
+
+  for (const c of CHALLENGES) for (const i of c.items) occ.push([i.x, i.z, 3]) // hidden, but never buried
+
+  // Trees, rocks and grass, chosen island by island
+  const kinds = {}, near = (list, x, z, d) => list.some(o => Math.hypot(o[0] - x, o[2] - z) < d)
+  const steep = (x, z) => Math.hypot(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2
+  const blade = (a, l, w, c) => { const s = new THREE.Shape(); s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(0, 1.25); return part(new THREE.ShapeGeometry(s), c, [Math.sin(a) * .12, 0, Math.cos(a) * .12], [l, a, 0]) }
+  const tuft = merge([blade(.3, .25, .11, '#e2e2e2'), blade(2.2, .3, .1, '#ffffff'), blade(4.1, .22, .11, '#d2d2d2'), blade(5.4, .35, .09, '#f6f6f6')])
+  const rockG = [rock(11), rock(12)], allTrees = []
+  for (const o of ISLANDS) {
+    const same = ISLANDS.filter(i => i.id === o.id), area = i => i.r * i.r * (i.sx || 1), share = area(o) / same.reduce((n, i) => n + area(i), 0), spot = () => { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * o.r * 1.35; return [o.x + Math.cos(a) * d * (o.sx || 1), o.z + Math.sin(a) * d] }
+    const [names, n, gap, low] = PLANTING[o.id], sets = {}; let left = Math.max(1, Math.round(n * share))
+    for (let t = 0; t < n * 90 && left; t++) {
+      const [x, z] = spot(), h = H(x, z); if (h < low || steep(x, z) > .75 || o.crater && h > 3.4 || keepClear(x, z, .4) || near(allTrees, x, z, gap)) continue
+      const k = names[Math.floor(rnd() * names.length)], s = .8 + rnd() * .5, tr = [x, h - .1, z, rnd() * 6, s]; (sets[k] ||= []).push(tr); allTrees.push(tr); left--
+      const rad = (k.startsWith('toad') ? .5 : k === 'cactus' ? .5 : .32) * s; fixed(RAPIER.ColliderDesc.cylinder(1.6 * s, rad), x, h + 1.6 * s, z); solids.push([x, z, rad + .5])
+    }
+    for (const k in sets) scatter(kinds[k] ||= treeKinds[k](), leafy, sets[k])
+    const rocks = [], rn = Math.round(o.r * (o.id === 'stone' ? 1 : .34)), tint = new THREE.Color('#ffffff').multiplyScalar(o.rock).lerp(new THREE.Color(o.high), .18)
+    for (let t = 0; t < rn * 14 && rocks.length < rn; t++) { const [x, z] = spot(), h = H(x, z); if (h < -1.2 || h > 3 || keepClear(x, z, 1.2) || near(rocks, x, z, 3) || near(allTrees, x, z, 1.8)) continue; rocks.push([x, h - .1, z, rnd() * 6, .4 + rnd() * rnd() * 1.4, .35 + rnd() * .8, tint]) }
+    rockG.forEach((g, i) => scatter(g, solid, rocks.filter((_, k) => k % 2 === i)))
+    for (const [x, y, z, , sx, sy] of rocks) if (sx > .6) { const r = sx * .82; fixed(RAPIER.ColliderDesc.roundCylinder(Math.max(.1, sy * .55), r * .8, r * .2), x, y + sy * .2, z); solids.push([x, z, sx + .3]) }
+    const [gn, dark, light] = GRASS[o.id], grass = [], a = new THREE.Color(dark), b = new THREE.Color(light); let want = Math.round(gn * share)
+    for (let t = 0; t < want * 12 && grass.length < want; t++) { const [x, z] = spot(), h = H(x, z); if (h < .55 || h > 4 || noise(x * .13 + 3, z * .13) < .44 || steep(x, z) > .9 || occ.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] - .7) || zones.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .4) || o.id === 'beach' && Math.abs(x) < 19 && z > -7 && z < 24) continue; grass.push([x, h - .03, z, rnd() * 6, .7 + rnd() * .5, .35 + rnd() * .5, a.clone().lerp(b, rnd())]) }
+    scatter(tuft, grassMat, grass, false)
+  }
 
   // Gulls
   const wing = s => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.28, 0, 0, .28, s * 1.25, .1, .12], 3)); g.setIndex(s > 0 ? [0, 1, 2] : [0, 2, 1]); g.computeVertexNormals(); return g }
@@ -296,9 +317,10 @@ export function createWorld(ctx) {
   updates.push((dt, t) => gulls.forEach((g, i) => { const a = g.a + t * g.s; g.o.position.set(g.c[0] + Math.cos(a) * g.R, g.h + Math.sin(t * .5 + i), g.c[1] + Math.sin(a) * g.R); g.o.rotation.set(0, -a + Math.PI, .25); const f = Math.sin(t * 7 + i) * Math.max(0, Math.sin(t * .6 + i * 2)) * .6; g.l.rotation.z = -f; g.r.rotation.z = f }))
 
   // ── Physics upkeep for movable things ──────────────────────
-  function stepProps(dt, wake) {
+  function stepProps(dt, wake, craft) {
+    for (const f of steps) f(dt, craft, wake)
     for (const o of dyn) {
-      const b = o.body; if (b.isSleeping()) { if (!o.rest) { o.p0.copy(o.p1); o.q0.copy(o.q1); o.rest = true } continue }
+      const b = o.body; if (!b.isEnabled()) continue; if (b.isSleeping()) { if (!o.rest) { o.p0.copy(o.p1); o.q0.copy(o.q1); o.rest = true } continue }
       o.rest = false
       const t = b.translation(); if (t.y < -14 || Math.abs(t.x) > WORLD * .56 || Math.abs(t.z) > WORLD * .56) { reset(o); continue }
       if (t.y - o.half < 0 && H(t.x, t.z) < .1) {
@@ -313,9 +335,10 @@ export function createWorld(ctx) {
   }
   function afterStep() { for (const o of dyn) { if (o.rest) continue; o.p0.copy(o.p1); o.q0.copy(o.q1); const t = o.body.translation(), r = o.body.rotation(); o.p1.set(t.x, t.y, t.z); o.q1.set(r.x, r.y, r.z, r.w) } }
   function render(alpha) { for (const o of dyn) { o.m.position.lerpVectors(o.p0, o.p1, alpha); o.m.quaternion.slerpQuaternions(o.q0, o.q1, alpha) } }
-  function reset(o) { const [x, y, z] = o.home; o.body.setTranslation({ x, y, z }, true); o.body.setRotation(o.hq, true); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); o.body.setAngvel({ x: 0, y: 0, z: 0 }, true); o.p0.set(x, y, z); o.p1.copy(o.p0); o.q0.copy(o.hq); o.q1.copy(o.hq) }
+  function reset(o) { if (o.bomb) return; if (o.gone) { o.gone = false; o.m.visible = true; o.body.setEnabled(true) }
+    const [x, y, z] = o.home; o.body.setTranslation({ x, y, z }, true); o.body.setRotation(o.hq, true); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); o.body.setAngvel({ x: 0, y: 0, z: 0 }, true); o.p0.set(x, y, z); o.p1.copy(o.p0); o.q0.copy(o.hq); o.q1.copy(o.hq) }
 
-  return { ready: letters, dyn, bottles, beacon, stepProps, afterStep, render, resetAll: () => dyn.forEach(reset), update: (dt, t, craft) => updates.forEach(f => f(dt, t, craft)) }
+  return { ready: letters, dyn, isles, herd, solids, updates, add, fixed, reset, scene, world, RAPIER, beacon, stepProps, afterStep, render, resetAll: () => dyn.forEach(reset), update: (dt, t, craft) => updates.forEach(f => f(dt, t, craft)) }
 }
 
 // ── Sail art: bold signal-flag shapes, or the project's own image ──

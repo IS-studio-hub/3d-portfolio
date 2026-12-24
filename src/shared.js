@@ -11,12 +11,12 @@ export const WORLD = 300
 
 export const U = {
   uTime: { value: 0 }, uChart: { value: 1 }, uNight: { value: 0 }, uWorld: { value: WORLD },
-  uWake: { value: null }, uHeight: { value: null }, uCraft: { value: new THREE.Vector3() },
+  uWake: { value: null }, uHeight: { value: null }, uLow: { value: null }, uHigh: { value: null }, uCraft: { value: new THREE.Vector3() },
 }
 
 export const GLSL = /* glsl */`
 uniform float uTime, uChart, uNight, uWorld;
-uniform sampler2D uWake, uHeight;
+uniform sampler2D uWake, uHeight, uLow, uHigh;
 varying vec3 vWp;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -26,11 +26,11 @@ vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
 `
 
 /** Adds shared uniforms and a world position varying to a built-in material. */
-export function patch(mat, { color = '', final = '', vertex = '' }) {
+export function patch(mat, { color = '', final = '', vertex = '', head = '' }) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U)
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime; uniform vec3 uCraft;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime; uniform vec3 uCraft;\n' + head)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex}\n
         #ifdef USE_INSTANCING
           vWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
@@ -42,7 +42,7 @@ export function patch(mat, { color = '', final = '', vertex = '' }) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
       .replace('#include <opaque_fragment>', final + '\n#include <opaque_fragment>')
   }
-  mat.customProgramCacheKey = () => color.length + '|' + final.length + '|' + vertex.length + vertex.slice(0, 40)
+  mat.customProgramCacheKey = () => color + final + vertex + head
   return mat
 }
 

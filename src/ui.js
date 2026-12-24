@@ -2,7 +2,7 @@ import { site, projects, about, contact } from './content.js'
 import { drawArt, places } from './world.js'
 
 export const $ = s => document.querySelector(s)
-const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k === 'class' ? n.className = v : k.startsWith('on') ? n[k] = v : n.setAttribute(k, v); n.append(...kids.filter(x => x != null)); return n }
+export const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k === 'class' ? n.className = v : k.startsWith('on') ? n[k] = v : n.setAttribute(k, v); n.append(...kids.filter(x => x != null && x !== false)); return n }
 const ext = href => /^https?:/.test(href) ? { href, target: '_blank', rel: 'noreferrer' } : { href }
 const rows = list => el('dl', { class: 'rows' }, ...list.map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b))))
 const details = () => about.rows.length ? [el('h3', {}, about.rowsTitle), rows(about.rows)] : []
@@ -22,13 +22,18 @@ export class UI {
     $('#intro h1').textContent = site.name; $('#introText').textContent = site.intro
     this.touch = matchMedia('(pointer: coarse)').matches
     document.body.classList.toggle('hasTouch', this.touch)
-    const k = (...t) => t.map(x => el('kbd', {}, x))
-    $('#keys').append(...(this.touch ? ['Drive with the stick. Drag anywhere else to look around.'] : [...k('W', 'A', 'S', 'D'), ' or arrow keys to drive, ', ...k('Shift'), ' to boost, ', ...k('Space'), ' to hop, ', ...k('H'), ' for the horn.']))
     this.panel = $('#panel'); this.text = $('#text')
-    this.labels = places.map(p => { const b = el('button', {}, p.what, el('em', {}, p.name)); $('#labels').append(b); return { p, b } })
+    this.labels = places.map(p => { const b = el('button', { class: p.minor ? 'minor' : '' }, p.what || '', el('em', {}, p.name)); $('#labels').append(b); return { p, b } })
     this.dot = el('i'); $('#labels').append(this.dot)
-    addEventListener('keydown', e => { if (e.key === 'Escape') { if (!this.text.hidden) this.closeText(); else if (this.open) this.close(); else this.onEscape?.() } })
+    addEventListener('keydown', e => { if (e.key === 'Escape') this.back() })
   }
+  /** Shows the main controls for whatever the player is holding. */
+  hints(device, key, pad) {
+    const k = (...t) => t.map(x => el('kbd', {}, x))
+    $('#keys').replaceChildren(...(device === 'touch' ? ['Drive with the stick. Drag anywhere else to look around.'] : device === 'pad' ? [...k('Left stick'), ' to drive, ', ...k(pad(7)), ' to boost, ', ...k(pad(0)), ' to hop, ', ...k(pad(9)), ' for the menu.'] : [...k(key('up'), key('left'), key('down'), key('right')), ' or arrow keys to drive, ', ...k(key('boost')), ' to boost, ', ...k(key('hop')), ' to hop, ', ...k('Esc'), ' for the menu.']))
+    this.actKey = device === 'touch' ? null : device === 'pad' ? pad(2) : key('act'); const z = this.pz; this.pz = undefined; this.prompt(z || null)
+  }
+  back() { if (!this.text.hidden) this.closeText(); else if (this.open) this.close(); else this.onEscape?.() }
   show(kind, i = 0) {
     const x = el('button', { class: 'close', onclick: () => this.close() }, 'Close'), h = t => el('h2', { id: 'panelTitle' }, t)
     let kids
@@ -48,11 +53,11 @@ export class UI {
     this.text.hidden = false; this.text.scrollTop = 0; this.text.firstChild.focus({ preventScroll: true }); this.onOpen?.()
   }
   closeText() { this.text.hidden = true; document.activeElement?.blur(); this.onClose?.() }
-  get busy() { return this.open || !this.text.hidden }
+  get busy() { return this.open || !this.text.hidden || !!this.blocked?.() }
   prompt(z) {
     if (z === this.pz) return; this.pz = z; const b = $('#prompt'); b.hidden = !z
-    if (z) b.replaceChildren(z.label, ...(this.touch ? [] : [el('kbd', {}, 'Enter')]))
+    if (z) b.replaceChildren(z.label, ...(this.actKey ? [el('kbd', {}, this.actKey)] : []))
   }
-  toast(t, ms = 4200) { const o = $('#toast'); o.textContent = t; o.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => o.classList.remove('on'), ms) }
+  toast(t, ms = 4200, lead) { const o = $('#toast'); o.replaceChildren(...(lead ? [el('strong', {}, lead)] : []), t); o.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => o.classList.remove('on'), ms) }
   race(html) { const r = $('#race'); r.hidden = !html; if (html) r.replaceChildren(html[0], el('strong', {}, html[1])) }
 }

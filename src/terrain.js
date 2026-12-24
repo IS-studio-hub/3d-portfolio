@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { WORLD, U, patch, smooth, lerp, clamp } from './shared.js'
+import { SITES } from './rewards.js'
 
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s) }
 export function noise(x, z) {
@@ -9,36 +10,56 @@ export function noise(x, z) {
 }
 const fbm = (x, z) => noise(x, z) * .6 + noise(x * 2.1 + 7, z * 2.1) * .28 + noise(x * 4.3, z * 4.3 + 3) * .12
 
-// x, z, radius, plateau height, how much of the radius is flat, extra peak, stretch along x
-const ISLANDS = [
-  [0, 4, 31, .85, .62, 0, 1.12],        // home
-  [-84, -10, 25, .9, .5, 0, 1.05],      // lighthouse shore
-  [-83, -13, 13, 1.9, .5, 2.2, 1],      // lighthouse rock
-  [82, 6, 33, .75, .7, 0, 1.05],        // sandbar playground
-  [6, 90, 20, .85, .55, 0, 1.3],        // signal mast
-  [-66, -104, 24, 2.6, .3, 8, 1.4],     // north hills
-  [70, -108, 26, 2.4, .3, 9, 1.2],
-  [0, -114, 17, 1.4, .3, 4, 1.7],
-  [-104, 62, 22, 2.2, .3, 7, .9],
-  [-58, 86, 11, 1.2, .3, 1.5, 1.2],
-  [106, 74, 24, 2.2, .3, 7, .9],
-  [52, 66, 8, .7, .3, .6, 1.4],
-  [-34, -30, 7, .6, .3, .5, 1.5],
-  [38, -26, 8, .6, .3, .5, 1.2],
-  [118, -52, 13, 1.4, .3, 3, 1],
-  [-122, -66, 12, 1.4, .3, 3, 1],
-  [-40, 34, 6, .5, .3, .2, 1.6],
+// The islands. top: plateau height, flat: how much of the radius is level, sx: stretch along x,
+// peak: extra height in the middle, pr: how wide that peak is, crater: depth of a hole in the peak.
+// low / high: ground colours near the shore and further up. rock: brightness of bare rock.
+export const ISLANDS = [
+  { id: 'beach', x: 0, z: 4, r: 31, top: .85, flat: .62, sx: 1.12, low: '#fbe6b8', high: '#f6d79c', rock: 1 },
+  { id: 'stone', x: -84, z: -10, r: 27, top: 1, flat: .55, sx: 1.05, low: '#d3d0cc', high: '#b7bab1', rock: .95 },
+  { id: 'stone', x: -83, z: -13, r: 13, top: 1.9, flat: .5, peak: 1.6, low: '#d3d0cc', high: '#b7bab1', rock: .95 },
+  { id: 'fair', x: 82, z: 6, r: 33, top: .8, flat: .7, sx: 1.05, low: '#f8dfa6', high: '#b4d673', rock: 1 },
+  { id: 'village', x: 7, z: 93, r: 22, top: .95, flat: .62, sx: 1.5, low: '#eed6a4', high: '#a9c96c', rock: 1 },
+  { id: 'forest', x: -66, z: -104, r: 24, top: 1.35, flat: .5, sx: 1.4, peak: 2.2, pr: .7, low: '#cbb185', high: '#5f9455', rock: .85 },
+  { id: 'blossom', x: 0, z: -115, r: 17, top: 1.15, flat: .55, sx: 1.6, low: '#f1dfc4', high: '#a5d08c', rock: 1 },
+  { id: 'snow', x: 71, z: -108, r: 26, top: 1.4, flat: .5, sx: 1.2, peak: 7.5, pr: .6, low: '#d3e2ec', high: '#fbfdff', rock: .95 },
+  { id: 'farm', x: -103, z: 62, r: 25, top: 1.15, flat: .62, low: '#ead49a', high: '#c3cb5f', rock: 1 },
+  { id: 'volcano', x: 105, z: 76, r: 26, top: 1.25, flat: .5, peak: 9.5, pr: .56, crater: 5, low: '#57505c', high: '#6b5358', rock: .5 },
+  { id: 'treasure', x: -61, z: 91, r: 15.5, top: 1, flat: .6, sx: 1.2, low: '#fbe6b8', high: '#b9d47c', rock: 1 },
+  { id: 'wreck', x: 52, z: 66, r: 9, top: .8, flat: .5, sx: 1.4, low: '#f3dcab', high: '#c4d184', rock: 1 },
+  { id: 'desert', x: 116, z: -50, r: 19, top: .95, flat: .62, low: '#f4cd8f', high: '#e9ad6b', rock: 1.05 },
+  { id: 'mushroom', x: -121, z: -62, r: 14, top: 1.1, flat: .55, low: '#d6c5b4', high: '#6fb09b', rock: .9 },
+  { id: 'islet', x: -34, z: -30, r: 7, top: .6, flat: .3, sx: 1.5, low: '#fbe6b8', high: '#b9d47c', rock: 1 },
+  { id: 'islet', x: 38, z: -26, r: 8, top: .6, flat: .3, sx: 1.2, low: '#fbe6b8', high: '#b9d47c', rock: 1 },
+  { id: 'islet', x: -40, z: 34, r: 6, top: .5, flat: .3, sx: 1.6, low: '#fbe6b8', high: '#b9d47c', rock: 1 },
 ]
+const NAMES = { beach: 'Home bay', stone: 'Stone island', fair: 'The fairground', village: 'Fishing village', forest: 'Pine forest', blossom: 'Blossom garden', snow: 'Snow peak', farm: 'Windmill farm', volcano: 'The volcano', treasure: 'Treasure island', wreck: 'The wreck', desert: 'Desert island', mushroom: 'Mushroom island' }
+/** Plain words for where a point is. */
+export function placeName(x, z) { let o = null, b = 99; for (const i of ISLANDS) if (NAMES[i.id]) { const d = Math.hypot((x - i.x) / (i.sx || 1), z - i.z) - i.r; if (d < b) { b = d; o = i } } return b < 1 ? NAMES[o.id] : b < 26 ? `The sea by ${NAMES[o.id].replace('The ', 'the ')}` : 'Open sea' }
+/** The island a point belongs to: the nearest one, measured in island radii. */
+export function islandAt(x, z) {
+  let best = null, bd = 9
+  for (const o of ISLANDS) { const d = Math.hypot((x - o.x) / (o.sx || 1), z - o.z) / o.r; if (d < bd) { bd = d; best = o } }
+  return best
+}
 
+// Snowmen need a level place to stand. Their height is whatever the slope is at that point.
+export const SNOWMEN = [[61, -98.5], [65.5, -97.5], [84, -98.5]].map(([x, z]) => ({ x, z, r: 1.3 }))
 export function rawHeight(x, z) {
+  let h = shape(x, z)
+  // level ground for the landmarks too, there from the start so nothing shifts when one is built
+  for (const p of [...SITES, ...SNOWMEN]) { const d = Math.hypot(x - p.x, z - p.z), e = p.r + Math.min(3, p.r); if (d < e) h = lerp(h, p.h ??= shape(p.x, p.z), 1 - smooth(p.r, e, d)) }
+  return h
+}
+function shape(x, z) {
   let h = -4.9 + (fbm(x * .022 + 40, z * .022) - .5) * 4.4
   const wob = (fbm(x * .055 + 11, z * .055 + 5) - .5) * .55
-  for (const [ix, iz, r, top, flat, peak, sx] of ISLANDS) {
-    const d = Math.hypot((x - ix) / sx, z - iz) / r + wob
+  for (const o of ISLANDS) {
+    const d0 = Math.hypot((x - o.x) / (o.sx || 1), z - o.z) / o.r, d = d0 + wob, peak = o.peak || 0
     if (d > 1.7) continue
-    const t = 1 - smooth(flat, 1.65, d)
-    let target = top + peak * Math.pow(clamp(1 - d / .95, 0, 1), 1.4)
-    target += (fbm(x * .16, z * .16) - .5) * (peak ? .9 : .22)
+    const t = 1 - smooth(o.flat, 1.65, d), dp = d0 + wob * .22
+    let target = o.top + peak * Math.pow(clamp(1 - dp / (o.pr || .95), 0, 1), 1.15)
+    if (o.crater) target -= o.crater * (1 - smooth(.03, .15, d0))
+    target += (fbm(x * .16, z * .16) - .5) * (peak && d0 < .5 ? .7 : .22)
     h = Math.max(h, lerp(h, target, t))
   }
   const edge = smooth(WORLD / 2 - 24, WORLD / 2 - 3, Math.max(Math.abs(x), Math.abs(z)))
@@ -65,6 +86,16 @@ export function createTerrain({ scene, world, RAPIER }) {
   ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true
   U.uHeight.value = ht
 
+  // Ground colours, blended where two islands meet
+  const G = 256, low = new Uint8Array(G * G * 4), high = new Uint8Array(G * G * 4), hex = c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16))
+  const cols = ISLANDS.map(o => [hex(o.low), hex(o.high), o.rock])
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    const x = (i + .5) / G * WORLD - WORLD / 2, z = (j + .5) / G * WORLD - WORLD / 2, a = [0, 0, 0, 0], b = [0, 0, 0]; let sum = 0
+    ISLANDS.forEach((o, n) => { const d = Math.hypot((x - o.x) / (o.sx || 1), z - o.z) / o.r, w = 1 / (d ** 8 + .0001); sum += w; for (let k = 0; k < 3; k++) { a[k] += cols[n][0][k] * w; b[k] += cols[n][1][k] * w } a[3] += cols[n][2] * 200 * w })
+    const n = (j * G + i) * 4; for (let k = 0; k < 4; k++) { low[n + k] = a[k] / sum; high[n + k] = k < 3 ? b[k] / sum : 255 }
+  }
+  for (const [u, d] of [['uLow', low], ['uHigh', high]]) { const t = new THREE.DataTexture(d, G, G); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U[u].value = t }
+
   const geo = new THREE.PlaneGeometry(WORLD, WORLD, SEG, SEG); geo.rotateX(-Math.PI / 2)
   const p = geo.attributes.position
   for (let i = 0; i < p.count; i++) p.setY(i, grid[i])
@@ -73,15 +104,17 @@ export function createTerrain({ scene, world, RAPIER }) {
     color: /* glsl */`
       float h = texture2D(uHeight, vWp.xz/uWorld+.5).r;
       float n = vnoise(vWp.xz*.35)*.7 + vnoise(vWp.xz*1.7)*.3;
-      vec3 c = mix(lin(vec3(.42,.66,.62)), lin(vec3(.80,.80,.62)), smoothstep(-2.,-.1,h));
-      c = mix(c, lin(vec3(.86,.77,.60)), smoothstep(.0,.06,h));
-      c = mix(c, lin(vec3(.97,.89,.72)), smoothstep(.0,.05,h-.22-n*.14));
-      c = mix(c, lin(vec3(.70,.78,.47)), smoothstep(.0,.06,h-.98-n*.5));
-      c = mix(c, lin(vec3(.52,.68,.44)), smoothstep(.0,.08,h-2.2-n*1.1));
+      vec4 lowT = texture2D(uLow, vWp.xz/uWorld+.5); vec3 lowC = lowT.rgb, highC = texture2D(uHigh, vWp.xz/uWorld+.5).rgb;
+      vec3 c = mix(lin(vec3(.42,.66,.62)), mix(lin(vec3(.80,.80,.62)), lowC, .45), smoothstep(-2.,-.1,h));
+      c = mix(c, lowC*vec3(.76,.74,.74), smoothstep(.0,.06,h));
+      c = mix(c, lowC, smoothstep(.0,.05,h-.22-n*.14));
+      c = mix(c, highC, smoothstep(.0,.06,h-.52-n*.5));
+      c = mix(c, highC*vec3(.86,.90,.84), smoothstep(.0,.08,h-1.9-n*1.1)*.8);
+      c *= .955 + .09*vnoise(vWp.xz*.16+3.);
       vec2 hu=vWp.xz/uWorld+.5; float e=1.5/uWorld; vec2 gd=vec2(texture2D(uHeight,hu+vec2(e,0.)).r-texture2D(uHeight,hu-vec2(e,0.)).r, texture2D(uHeight,hu+vec2(0.,e)).r-texture2D(uHeight,hu-vec2(0.,e)).r)/3.; float slope=length(gd);
-      c = mix(c, lin(vec3(.60,.58,.65)), smoothstep(.60,.66,slope+n*.16)*smoothstep(1.,1.1,h));
-      c *= 1. - .10*step(.72, vnoise(vWp.xz*vec2(.5,2.2)))*step(.0,h)*step(h,1.);
-      c *= 1. - .10*iso(h,.4)*step(1.4,h);
+      c = mix(c, lin(vec3(.60,.58,.65)*lowT.a*1.275), smoothstep(.60,.66,slope+n*.16)*smoothstep(1.,1.1,h));
+      c *= 1. - .07*step(.72, vnoise(vWp.xz*vec2(.5,2.2)))*step(.0,h)*step(h,1.);
+      c *= 1. - .05*iso(h,.4)*step(1.6,h);
       float track = texture2D(uWake, vWp.xz/uWorld+.5).r;
       c *= 1. - .20*smoothstep(.12,.3,track)*step(.0,h);
       diffuseColor.rgb = c;`,
