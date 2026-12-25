@@ -16,7 +16,7 @@ export class Menu {
     Object.assign(this, { progress, previews, input, sound, todo, boat, onText }); this.tab = 'settings'; this.view = null
     this.root = $('#menu'); this.body = el('div', { class: 'pane', id: 'menuPane', role: 'tabpanel', tabindex: '-1' })
     this.tabs = TABS.map(([id, name]) => el('button', { role: 'tab', 'aria-controls': 'menuPane', onclick: () => this.go(id, true) }, name))
-    this.root.append(el('header', {}, el('div', { role: 'tablist', 'aria-label': 'Menu sections', class: 'tabs' }, ...this.tabs), el('button', { class: 'close', onclick: () => this.close() }, 'Back to the game')), this.body)
+    this.root.append(el('header', {}, el('div', { role: 'tablist', 'aria-label': 'Menu sections', class: 'tabs' }, ...this.tabs), el('button', { class: 'close', onclick: () => this.close() }, 'Back to the water')), this.body)
     this.root.addEventListener('keydown', e => { const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key]; if (!d || e.target.type === 'range' && (d === 'left' || d === 'right')) return; e.preventDefault(); this.nav(d) })
   }
   get open() { return !this.root.hidden }
@@ -85,7 +85,7 @@ export class Menu {
       const has = p.has(c.id), k = p.count(c), t = c.items.length, set = stage(c.id)
       return el('article', { class: 'plate' + (has ? ' has' : ''), id: 'plate-' + c.id, tabindex: 0, style: `--tone:${c.tone}` },
         el('div', { class: 'what' }, this.pic(['item', c.items[0]], { bg: c.tone, w: 300, h: 300 }, ''), el('div', {}, el('h2', {}, c.title), el('p', {}, `${k} of ${t} found`), this.gauge(c), el('p', { class: 'state' }, has ? `Unlocked ${day(p.done[c.id])}` : `Locked. ${left(t - k)[0].toUpperCase() + left(t - k).slice(1)}.`))),
-        el('figure', {}, this.pic(['building', c.id], { locked: !has, bg: has ? c.tone : '#e8f3f8', w: 720, h: 480 }, has ? c.building.name : `Outline of ${c.building.name}, not built yet`), el('figcaption', {}, el('h3', {}, c.building.name), el('p', {}, `${has ? 'Stands' : 'Will stand'} on ${c.building.island === 'Home bay' ? 'the beach at Home bay' : c.building.island === 'Fishing village' ? 'the edge of the Fishing village' : c.building.island}. ${c.building.text}`))),
+        el('figure', {}, this.pic(['building', c.id], { locked: !has, bg: has ? c.tone : '#e8f3f8', w: 720, h: 480 }, has ? c.building.name : `Outline of ${c.building.name}, not built yet`), el('figcaption', {}, el('h3', {}, c.building.name), el('p', {}, `${has ? 'Stands' : 'Will stand'} ${c.building.at}. ${c.building.text}`))),
         el('figure', {}, this.pic(['boat', set], { locked: !has, bg: has ? '#bfe3e6' : '#e8f3f8', w: 720, h: 480 }, has ? `Your boat with ${c.boat.name}` : `Outline of the boat with ${c.boat.name}`), el('figcaption', {}, el('h3', {}, `Boat: ${c.boat.name}`), el('p', {}, c.boat.text))))
     })]
   }

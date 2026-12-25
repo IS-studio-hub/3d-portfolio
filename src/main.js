@@ -73,7 +73,7 @@ async function boot() {
   $('#bSound').onclick = () => { sound.toggle(); soundLabel(); $('#bSound').blur() }
   ui.onOpen = () => { input.enabled = false; input.down = {}; ui.prompt(null) }
   ui.onClose = ready
-  ui.onEscape = () => { if (menu.open) menu.back(); else if (cine) skipCine(); else if (mode === 'map') setMode('drive'); else if (race.on) { endRace(); ui.toast('Lap cancelled.') } else if (mode === 'drive') menu.show() }
+  ui.onEscape = () => { if (menu.open) menu.back(); else if (cine) skipCine(); else if (mode === 'map') setMode('drive'); else if (race.on) { endRace(); ui.toast('Round cancelled.') } else if (mode === 'drive') menu.show() }
   menu.onOpen = () => { ready(); ui.prompt(null) }; menu.onClose = ready; menu.onSound = () => $('#bSound').click()
   $('#bMenu').onclick = () => { if (!cine) menu.show() }; $('#found').onclick = () => { if (!cine) menu.show('progress') }
 
@@ -108,7 +108,7 @@ async function boot() {
   const race = { on: false, i: 0, t: 0 }
   const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`
   function aim() { const g = gates[race.i]; w.beacon.position.set(g.x, 13, g.z); w.beacon.visible = true }
-  function startRace() { race.on = true; race.i = 0; race.t = 0; aim(); sound.gate(0); ui.toast('Pass between the flags. The clock starts at the first gate.') }
+  function startRace() { race.on = true; race.i = 0; race.t = 0; aim(); sound.gate(0); ui.toast('This is the No. 5 round. Pass between the flags. The clock starts at the first stop.') }
   function endRace() { race.on = false; w.beacon.visible = false; ui.race(null) }
   function tickRace(dt) {
     if (!race.on) return
@@ -133,7 +133,7 @@ async function boot() {
   function collect(e) {
     const { item } = e, c = item.c, got = progress.collect(item); if (!got) return
     finds.take(e, craft); zone = null; ui.prompt(null); sound.collect(c.id); input.rumble(.45, 130); count(c)
-    ui.toast(item.note || item.name, 5200, `${c.one} collected — ${got.count}/${got.need}`)
+    ui.toast(item.note ? `${item.name}: ${item.note}` : item.name, 5200, `${c.one} collected — ${got.count}/${got.need}`)
     if (got.complete) awards.push({ c, wait: 1.5 })
   }
   const earnedZones = () => { if (progress.has('records') && !zones.some(z => z.open[0] === 'tune')) { const { x, z } = CHALLENGES[2].site; zones.push({ x, z: z + .8, r: 3.4, label: 'Change the record', open: ['tune'] }) } }
@@ -143,7 +143,7 @@ async function boot() {
     if (menu.open) menu.close(); if (mode === 'map') setMode('drive')
     marks.raise(c.id, true); cine = { c, t: 0, at: new THREE.Vector3(c.site.x, c.site.h + marks.up[c.id].h * .4, c.site.z), near: 52 + marks.up[c.id].h * 1.5 }; earnedZones(); ready(); ui.prompt(null); $('#toast').classList.remove('on')
     document.body.classList.add('cine'); sound.reward(); input.rumble(.8, 500)
-    plate(`All ${c.items.length} ${c.title.toLowerCase()} found`, c.building.name, `Now standing: ${c.building.island}. ${c.building.text}`)
+    plate(`All ${c.items.length} ${c.title.toLowerCase()} found`, c.building.name, `Now standing ${c.building.at}. ${c.building.text}`)
   }
   const plate = (lead, title, text) => { const a = $('#award'); a.hidden = false; a.replaceChildren(el('p', { class: 'lead' }, lead), el('h2', {}, title), el('p', {}, text), el('button', { class: 'line', onclick: skipCine }, 'Continue')); a.style.animation = 'none'; a.offsetWidth; a.style.animation = '' }
   function fitBoat(fresh) { craft.fit(progress.earned, fresh); fx.burst(craft.pos.x, craft.pos.y + 1.4, craft.pos.z, [C.yellow, C.white, C.magenta, C.mint], 50, { up: 8, speed: 7 }); sound.chime(); input.rumble(.6, 260) }
@@ -241,7 +241,7 @@ async function boot() {
     tickCine(dt); moveCamera(dt); daylight(dt); w.update(dt, time, craft); finds.update(dt, time); marks.update(dt, time); todo.update(dt, time); fx.update(dt); sound.play()
     let z = null; if (mode === 'drive' && !ui.busy) z = finds.near(craft.pos) || craft.speed < 15 && zones.find(o => (!o.when || o.when()) && Math.hypot(o.x - craft.pos.x, o.z - craft.pos.z) < o.r + .6 && !(race.on && o.open[0] === 'race'))
     if (z !== zone) { if (zone) zone.active = false; if (z) z.active = true; zone = z || null } ui.prompt(zone)
-    if (craft.atEdge && now - edgeSaid > 9000) { edgeSaid = now; ui.toast('You have reached the edge of the chart.') }
+    if (craft.atEdge && now - edgeSaid > 9000) { edgeSaid = now; ui.toast('You have reached the edge of the map.') }
     sound.engine(craft.speed, craft.throttle, craft.boost, mode !== 'drive' || document.hidden)
     wake.update(dt); renderer.render(scene, camera)
     // drop resolution a notch if the machine is struggling

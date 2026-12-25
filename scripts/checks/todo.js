@@ -19,6 +19,6 @@ window.todoTest = async () => {
   await test('lap', async () => { L.travel(60, 22, 0); await wait(500); await use(); await wait(4200); out.note.racing = L.race.on; for (const g of L.gates) { L.craft.body.setTranslation({ x: g.x, y: 1.4, z: g.z }, true); await wait(160) } })
   { L.travel(I.crater.x, I.crater.z, 0); let far = 0; for (let i = 0; i < 80; i++) { await wait(80); far = Math.max(far, Math.hypot(p.x - I.crater.x, p.z - I.crater.z)) } (far > 9 ? out.ok : out.bad).push(['crater lets go', +far.toFixed(1)]) }
   { // sheep: walked to the gate by hand, then driven in with the boat
-    await test('sheep', async () => { for (const s of I.sheep) { s.x = I.pen.x + Math.cos(I.pen.gap) * 1.5; s.z = I.pen.z + Math.sin(I.pen.gap) * 1.5; s.wait = 3 } await wait(500) }) }
+    await test('sheep', async () => { L.travel(I.pen.x + 14, I.pen.z + 14, 0); await wait(900); for (const s of I.sheep) { s.x = I.pen.x + Math.cos(I.pen.gap) * 1.5; s.z = I.pen.z + Math.sin(I.pen.gap) * 1.5; s.wait = 3 } await wait(500) }) }
   out.done = true
 }

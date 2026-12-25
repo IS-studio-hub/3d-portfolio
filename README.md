@@ -1,6 +1,6 @@
-# 3D portfolio
+# Arbitrium, by hovercraft
 
-Novifaro's portfolio as a stretch of coast you explore by hovercraft. Built with Three.js, Rapier physics and Vite.
+The marketing site for Arbitrium, a life simulation set in Tel Aviv from 1956 to 1976. The game is laid out as a group of islands you explore by hovercraft. Built with Three.js, Rapier physics and Vite.
 
 Live site: https://is-studio-hub.github.io/3d-portfolio/
 
@@ -13,7 +13,9 @@ npm run dev
 
 ## Change the content
 
-All text, links and project images are set in `src/content.js`. Image files go in `public/projects`.
+The main text, links and pictures are set in `src/content.js`. Image files go in `public/projects`. The facts and pictures come from the Arbitrium Game Design Document, build of 24 December 2026.
+
+Other wording sits next to what it describes: island names and signs in `src/world.js` and `src/terrain.js`, things to collect and their notes in `src/rewards.js`, activities in `src/activities.js`, tune names in `src/audio.js`.
 
 ## Publish changes
 

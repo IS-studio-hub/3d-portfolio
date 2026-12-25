@@ -99,7 +99,7 @@ export class Sound {
 }
 
 const TUNES = [
-  { name: 'Low Tide Waltz', step: .42, bar: 6, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]] },
-  { name: 'Harbour Lights', step: .36, bar: 8, chords: [[2, 5, 9], [-5, -1, 2], [0, 4, 7], [-3, 0, 4]] },
-  { name: 'Slack Water', step: .5, bar: 8, chords: [[-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, 0, 2]] },
+  { name: 'Bialik Street Waltz', step: .42, bar: 6, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]] },
+  { name: 'Last Bus at Seven', step: .36, bar: 8, chords: [[2, 5, 9], [-5, -1, 2], [0, 4, 7], [-3, 0, 4]] },
+  { name: 'Friday Candles', step: .5, bar: 8, chords: [[-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, 0, 2]] },
 ]

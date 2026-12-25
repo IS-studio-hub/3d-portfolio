@@ -32,7 +32,7 @@ export const ISLANDS = [
   { id: 'islet', x: 38, z: -26, r: 8, top: .6, flat: .3, sx: 1.2, low: '#fbe6b8', high: '#b9d47c', rock: 1 },
   { id: 'islet', x: -40, z: 34, r: 6, top: .5, flat: .3, sx: 1.6, low: '#fbe6b8', high: '#b9d47c', rock: 1 },
 ]
-const NAMES = { beach: 'Home bay', stone: 'Stone island', fair: 'The fairground', village: 'Fishing village', forest: 'Pine forest', blossom: 'Blossom garden', snow: 'Snow peak', farm: 'Windmill farm', volcano: 'The volcano', treasure: 'Treasure island', wreck: 'The wreck', desert: 'Desert island', mushroom: 'Mushroom island' }
+const NAMES = { beach: 'Bialik Street', stone: 'Old Jaffa', fair: 'Dizengoff Square', village: 'Jaffa port', forest: 'Scout wood', blossom: 'Spring garden', snow: 'Winter peak', farm: 'The rumour mill', volcano: 'Mount Heat', treasure: 'Key money island', wreck: 'The Haifa ship', desert: 'Sharav desert', mushroom: 'Growing-up island' }
 /** Plain words for where a point is. */
 export function placeName(x, z) { let o = null, b = 99; for (const i of ISLANDS) if (NAMES[i.id]) { const d = Math.hypot((x - i.x) / (i.sx || 1), z - i.z) - i.r; if (d < b) { b = d; o = i } } return b < 1 ? NAMES[o.id] : b < 26 ? `The sea by ${NAMES[o.id].replace('The ', 'the ')}` : 'Open sea' }
 /** The island a point belongs to: the nearest one, measured in island radii. */

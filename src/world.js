@@ -15,28 +15,28 @@ const v = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix
 // ── Places ───────────────────────────────────────────────────
 // at: label on the chart. dock: where the hovercraft arrives [x, z, heading in degrees, 0 is north]
 export const places = [
-  { id: 'home', name: 'Home bay', what: 'Start', at: [0, 15], dock: [0, 15, 0] },
-  { id: 'regatta', name: 'The regatta', what: 'Projects', at: [0, -76], dock: [0, -40, 0] },
-  { id: 'lighthouse', name: 'Stone island', what: 'About', at: [-84, -4], dock: [-60, 10, 60] },
-  { id: 'sandbar', name: 'The fairground', what: 'Play', at: [84, 8], dock: [50, 14, -80] },
-  { id: 'mast', name: 'Fishing village', what: 'Contact', at: [6, 88], dock: [-2, 66, 180] },
-  ...[['forest', 'Pine forest', -66, -106, -60, -78, -10], ['blossom', 'Blossom garden', 0, -118, 2, -96, 0], ['snow', 'Snow peak', 71, -110, 60, -78, 20], ['farm', 'Windmill farm', -104, 60, -75, 56, -90], ['volcano', 'The volcano', 105, 76, 74, 62, 110],
-    ['treasure', 'Treasure island', -61, 92, -55, 69, 190], ['desert', 'Desert island', 116, -50, 104, -26, 160], ['mushroom', 'Mushroom island', -121, -64, -102, -56, -90]].map(([id, name, x, z, dx, dz, deg]) => ({ id, name, minor: true, at: [x, z], dock: [dx, dz, deg] })),
+  { id: 'home', name: 'Bialik Street', what: 'Start', at: [0, 15], dock: [0, 15, 0] },
+  { id: 'regatta', name: 'The seafront', what: 'The game', at: [0, -76], dock: [0, -40, 0] },
+  { id: 'lighthouse', name: 'Old Jaffa', what: 'About', at: [-84, -4], dock: [-60, 10, 60] },
+  { id: 'sandbar', name: 'Dizengoff Square', what: 'Play', at: [84, 8], dock: [50, 14, -80] },
+  { id: 'mast', name: 'Jaffa port', what: 'Contact', at: [6, 88], dock: [-2, 66, 180] },
+  ...[['forest', 'Scout wood', -66, -106, -60, -78, -10], ['blossom', 'Spring garden', 0, -118, 2, -96, 0], ['snow', 'Winter peak', 71, -110, 60, -78, 20], ['farm', 'The rumour mill', -104, 60, -75, 56, -90], ['volcano', 'Mount Heat', 105, 76, 74, 62, 110],
+    ['treasure', 'Key money island', -61, 92, -55, 69, 190], ['desert', 'Sharav desert', 116, -50, 104, -26, 160], ['mushroom', 'Growing-up island', -121, -64, -102, -56, -90]].map(([id, name, x, z, dx, dz, deg]) => ({ id, name, minor: true, at: [x, z], dock: [dx, dz, deg] })),
 ]
 export const boats = projects.slice(0, 6).map((p, i) => ({ p, x: -52 + i * 21, z: i % 2 ? -76 : -63 }))
 
 // Things you can press Enter at
 export const zones = [
-  ...boats.map((b, i) => ({ x: b.x, z: b.z + 6.5, r: 5, zoom: 1.22, label: `Open ${b.p.title}`, open: ['project', i] })),
-  { x: -71, z: 5, r: 5, zoom: 1.5, label: 'Read the logbook', open: ['about'] },
+  ...boats.map((b, i) => ({ x: b.x, z: b.z + 6.5, r: 5, zoom: 1.22, label: `Open “${b.p.title}”`, open: ['project', i] })),
+  { x: -71, z: 5, r: 5, zoom: 1.5, label: 'Read about Arbitrium', open: ['about'] },
   { x: 0, z: 85, r: 5, zoom: 1.35, label: 'Get in touch', open: ['contact'] },
-  { x: 60, z: 22, r: 5, label: 'Start a timed lap', open: ['race'] },
-  { x: 0, z: 60, r: 4.2, clear: 0, label: 'Buy a popsicle', open: ['pop'] }, // moves with the seller
-  { x: -61, z: -95, r: 4.8, clear: 0, label: 'Light the campfire', open: ['fire'] },
-  { x: 88.5, z: 74.5, r: 3.6, clear: 3, label: 'Wake the volcano', open: ['volcano'] },
-  { x: -57, z: 90, r: 3.6, clear: 3, label: 'Dig here', open: ['dig'] },
+  { x: 60, z: 22, r: 5, label: 'Drive the No. 5 round', open: ['race'] },
+  { x: 0, z: 60, r: 4.2, clear: 0, label: 'Buy a frozen gazoz', open: ['pop'] }, // moves with the seller
+  { x: -61, z: -95, r: 4.8, clear: 0, label: 'Light the scouts’ campfire', open: ['fire'] },
+  { x: 88.5, z: 74.5, r: 3.6, clear: 3, label: 'Turn up the heat', open: ['volcano'] },
+  { x: -57, z: 90, r: 3.6, clear: 3, label: 'Dig for key money', open: ['dig'] },
   ...[[-62, 34], [66, -62], [51, 91]].map(([x, z], i) => ({ x, z, r: 4.6, clear: 0, label: 'Cast a line', open: ['fish', i] })),
-  { x: -22.6, z: 92.8, r: 3.2, clear: 2, label: 'Sell your fish', open: ['sell'] },
+  { x: -22.6, z: 92.8, r: 3.2, clear: 2, label: 'Sell your fish at the port', open: ['sell'] },
 ]
 export const zoneOf = kind => zones.find(z => z.open[0] === kind)
 
@@ -127,14 +127,14 @@ export function createWorld(ctx) {
 
   // Way markers painted on home island
   const arrow = rot => ({ draw: (g, W, HH) => { g.translate(W / 2, HH / 2); g.rotate(rot); g.lineWidth = 11; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 42); g.lineTo(0, -40); g.moveTo(-30, -10); g.lineTo(0, -42); g.lineTo(30, -10); g.stroke() } })
-  decal('', 5, 7, 3, arrow(0)); decal('Projects', 11, 7, 2.6)
+  decal('', 5, 7, 3, arrow(0)); decal('The game', 11.4, 7, 2.6)
   decal('', -15.5, 15.5, 3, arrow(-Math.PI / 2)); decal('About', -10.5, 15.5, 2.6)
   decal('', 24, 14, 3, arrow(Math.PI / 2)); decal('Play', 19.6, 14, 2.6)
   decal('', -4.5, 24, 3, arrow(Math.PI)); decal('Contact', 1.2, 24, 2.6)
 
   // Names on the water, in italics as chart makers do for anything wet
   const wet = (t, x, z, h, rot = 0, spacing = 14) => decal(t, x, z, h, { font: C.serif, weight: 500, italic: true, alpha: .42, rot, spacing })
-  wet('The regatta', 0, -51, 6); wet('Lighthouse sound', -46, -4, 3.6, Math.PI / 2 - .2); wet('Barrel roads', 47, -9, 3.6, -.5); wet('Mast channel', -22, 68, 3.6, .1); wet('Deep water', -92, 34, 4.2, .15); wet('Far passage', 112, -18, 3.4, -Math.PI / 2 + .2)
+  wet('The seafront', 0, -51, 6); wet('Jaffa sound', -46, -4, 3.6, Math.PI / 2 - .2); wet('No. 5 line', 47, -9, 3.6, -.5); wet('Port channel', -22, 68, 3.6, .1); wet('Sea of rumours', -92, 34, 4.2, .15); wet('To America', 112, -18, 3.4, -Math.PI / 2 + .2)
 
   // Soundings: the actual depth, printed where it was measured
   {
@@ -160,7 +160,7 @@ export function createWorld(ctx) {
   }
   updates.push((dt, t) => { for (const z of zones) { if (!z.ring) continue; const k = z.active ? 1.06 + Math.sin(t * 6) * .02 : 1; z.ring.scale.x += (k - z.ring.scale.x) * .15; z.ring.scale.z = z.ring.scale.x; z.ring.material.opacity = z.active ? 1 : .6; z.ring.visible = !z.when || z.when() } })
 
-  // ── The regatta ────────────────────────────────────────────
+  // ── The seafront ────────────────────────────────────────────
   const hullGeo = i => {
     const s = new THREE.Shape(); s.moveTo(-5, 0); s.quadraticCurveTo(-4.6, 1.35, -3.6, 1.45); s.lineTo(3.8, 1.45); s.quadraticCurveTo(5.4, .9, 6.6, 0); s.quadraticCurveTo(5.4, -.9, 3.8, -1.45); s.lineTo(-3.6, -1.45); s.quadraticCurveTo(-4.6, -1.35, -5, 0)
     const ex = (d, b) => { const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 8 }); g.rotateX(-Math.PI / 2); return g }

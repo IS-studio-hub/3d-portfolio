@@ -39,7 +39,7 @@ export class UI {
     let kids
     if (kind === 'project') {
       const p = projects[i], n = projects.length, go = d => el('button', { class: 'plain', onclick: () => this.onVisit((i + d + n) % n) }, d < 0 ? 'Previous boat' : 'Next boat')
-      kids = [art(i), h(p.title), el('p', { class: 'meta' }, meta(p)), el('p', { class: 'body' }, p.text), p.link && el('a', { class: 'link', ...ext(p.link) }, 'Read about this project'), p.gallery?.length && el('div', { class: 'gallery' }, ...p.gallery.map(([src, alt]) => el('img', { src, alt, loading: 'lazy' }))), el('div', { class: 'pager' }, go(-1), go(1))]
+      kids = [art(i), h(p.title), el('p', { class: 'meta' }, meta(p)), el('p', { class: 'body' }, p.text), p.link && el('a', { class: 'link', ...ext(p.link) }, 'Read the article'), p.gallery?.length && el('div', { class: 'gallery' }, ...p.gallery.map(([src, alt]) => el('img', { src, alt, loading: 'lazy' }))), el('div', { class: 'pager' }, go(-1), go(1))]
     } else if (kind === 'about') kids = [h(about.title), ...about.text.map(t => el('p', { class: 'body' }, t)), el('h3', {}, about.skillsTitle), skills(), ...details()]
     else kids = [h(contact.title), el('p', { class: 'body' }, contact.text), links()]
     this.panel.replaceChildren(el('div', { class: 'bar' }, x), ...kids.filter(Boolean)); this.panel.scrollTop = 0
@@ -48,7 +48,7 @@ export class UI {
   close() { this.open = false; this.panel.classList.remove('on'); this.panel.inert = true; document.activeElement?.blur(); this.onClose?.() }
   showText() {
     this.text.replaceChildren(el('button', { class: 'close', onclick: () => this.closeText() }, 'Back to the water'), el('h1', {}, site.name), el('p', {}, site.intro),
-      el('h2', {}, 'Projects'), ...projects.flatMap(p => [el('h3', {}, p.title), el('div', { class: 'meta' }, meta(p)), el('p', {}, p.text), p.link && el('p', {}, el('a', ext(p.link), 'Read about this project'))].filter(Boolean)),
+      el('h2', {}, 'The game'), ...projects.flatMap(p => [el('h3', {}, p.title), el('div', { class: 'meta' }, meta(p)), el('p', {}, p.text), p.link && el('p', {}, el('a', ext(p.link), 'Read the article'))].filter(Boolean)),
       el('h2', {}, about.title), ...about.text.map(t => el('p', {}, t)), el('h3', {}, about.skillsTitle), skills(), ...details(), el('h2', {}, contact.title), el('p', {}, contact.text), links())
     this.text.hidden = false; this.text.scrollTop = 0; this.text.firstChild.focus({ preventScroll: true }); this.onOpen?.()
   }
